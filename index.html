@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<title>Agenda PROEX 2026</title>
+
+<link href="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/index.global.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/fullcalendar@6.1.8/locales-all.global.min.js"></script>
+
+<style>
+*{margin:0;padding:0;box-sizing:border-box;}
+
+body{
+font-family:'Segoe UI',Arial,sans-serif;
+background:linear-gradient(135deg,#eef4f1,#dbe9e2);
+padding:25px;
+color:#222;
+}
+
+.topo{
+max-width:1450px;
+margin:auto;
+margin-bottom:20px;
+display:flex;
+justify-content:space-between;
+align-items:center;
+gap:15px;
+flex-wrap:wrap;
+}
+
+.logo{
+font-size:34px;
+font-weight:800;
+color:#006b3f;
+}
+
+.sub{
+font-size:14px;
+color:#666;
+margin-top:4px;
+}
+
+/* BUSCA */
+.busca-box{
+position:relative;
+display:flex;
+align-items:center;
+min-width:340px;
+max-width:420px;
+width:100%;
+}
+
+.icone-busca{
+position:absolute;
+left:14px;
+font-size:16px;
+opacity:.65;
+}
+
+.busca{
+width:100%;
+padding:13px 42px 13px 42px;
+border:none;
+border-radius:14px;
+font-size:15px;
+background:white;
+box-shadow:0 10px 25px rgba(0,0,0,0.08);
+outline:none;
+}
+
+.busca:focus{
+box-shadow:0 0 0 4px rgba(0,107,63,0.16);
+}
+
+.limpar{
+position:absolute;
+right:8px;
+width:32px;
+height:32px;
+border:none;
+border-radius:10px;
+background:#f2f2f2;
+cursor:pointer;
+font-size:14px;
+display:none;
+}
+
+/* CALENDÁRIO */
+#calendar{
+max-width:1450px;
+margin:auto;
+background:white;
+padding:22px;
+border-radius:24px;
+box-shadow:0 18px 45px rgba(0,0,0,0.08);
+transition:.3s;
+}
+
+.fc-toolbar-title{
+font-size:30px !important;
+font-weight:800 !important;
+color:#006b3f;
+}
+
+.fc-button{
+background:#006b3f !important;
+border:none !important;
+padding:10px 16px !important;
+border-radius:12px !important;
+font-weight:600 !important;
+}
+
+.fc-event{
+border:none !important;
+padding:6px !important;
+border-radius:10px !important;
+font-size:13px !important;
+font-weight:600;
+cursor:pointer;
+box-shadow:0 6px 16px rgba(0,0,0,0.08);
+}
+
+.fc-daygrid-event-dot{display:none;}
+
+.rodape{
+text-align:center;
+margin-top:20px;
+font-size:13px;
+color:#666;
+}
+
+/* MODAL */
+.modal{
+display:none;
+position:fixed;
+inset:0;
+background:rgba(0,0,0,.45);
+z-index:999;
+padding:20px;
+}
+
+.modal-box{
+max-width:520px;
+margin:80px auto;
+background:white;
+border-radius:22px;
+padding:24px;
+box-shadow:0 20px 50px rgba(0,0,0,.20);
+}
+
+.modal-titulo{
+font-size:24px;
+font-weight:800;
+color:#006b3f;
+margin-bottom:14px;
+}
+
+.info{
+margin:10px 0;
+font-size:15px;
+line-height:1.5;
+}
+
+.fechar{
+margin-top:18px;
+background:#006b3f;
+color:white;
+border:none;
+padding:12px 18px;
+border-radius:12px;
+cursor:pointer;
+font-weight:700;
+width:100%;
+}
+
+@media(max-width:900px){
+body{padding:12px;}
+.logo{font-size:25px;}
+.busca-box{min-width:auto;max-width:none;width:100%;}
+.fc-toolbar{display:block !important;text-align:center;}
+.fc-toolbar-chunk{margin-bottom:10px;}
+.modal-box{margin:40px auto;}
+}
+</style>
+</head>
+
+<body>
+
+<div class="topo">
+
+<div>
+<div class="logo">Agenda PROEX 2026</div>
+<div class="sub">Painel institucional inteligente</div>
+</div>
+
+<div class="busca-box">
+<span class="icone-busca">🔎</span>
+<input type="text" class="busca" id="busca" placeholder="Buscar evento...">
+<button class="limpar" id="limparBusca">✕</button>
+</div>
+
+</div>
+
+<div id="calendar"></div>
+
+<div class="rodape">
+PROEX • IFSULDEMINAS • Atualização automática via Google Sheets
+</div>
+
+<!-- MODAL -->
+<div class="modal" id="modal">
+<div class="modal-box">
+<div class="modal-titulo" id="mtitulo"></div>
+<div class="info" id="mdata"></div>
+<div class="info" id="mdesc"></div>
+<button class="fechar" onclick="fecharModal()">Fechar</button>
+</div>
+</div>
+
+<script>
+
+let calendar;
+let todosEventos = [];
+
+const URL_API = 'https://script.google.com/macros/s/AKfycbzuEBmAGTELPZwf8uykUhWyXoAnmhvWnFXd27I5jRAAGOyFqHPPNfPtN4Q2Rysk7g/exec';
+
+document.addEventListener('DOMContentLoaded', function () {
+
+var calendarEl = document.getElementById('calendar');
+
+calendar = new FullCalendar.Calendar(calendarEl, {
+
+locale:'pt-br',
+initialView:'dayGridMonth',
+height:'auto',
+
+headerToolbar:{
+left:'prev,next today',
+center:'title',
+right:'dayGridMonth,timeGridWeek,listMonth'
+},
+
+buttonText:{
+today:'Hoje',
+month:'Mês',
+week:'Semana',
+list:'Lista'
+},
+
+events:[],
+
+eventClick:function(info){
+
+document.getElementById("mtitulo").innerText = info.event.title;
+
+document.getElementById("mdata").innerHTML =
+"📅 <strong>Data:</strong> " +
+info.event.start.toLocaleDateString('pt-BR');
+
+document.getElementById("mdesc").innerHTML =
+"📌 <strong>Descrição:</strong> Evento institucional cadastrado na agenda.";
+
+document.getElementById("modal").style.display = "block";
+
+}
+
+});
+
+calendar.render();
+
+/* abre instantâneo com cache */
+carregarCache();
+
+/* atualiza online */
+atualizarOnline();
+
+/* atualiza a cada 5 min */
+setInterval(atualizarOnline, 300000);
+
+});
+
+/* CACHE */
+
+function carregarCache(){
+
+let cache = localStorage.getItem("agendaEventos");
+
+if(cache){
+
+todosEventos = JSON.parse(cache);
+renderizarEventos(todosEventos);
+
+}
+
+}
+
+/* ONLINE */
+
+function atualizarOnline(){
+
+document.getElementById("calendar").style.opacity = "0.55";
+
+fetch(URL_API)
+
+.then(response => response.json())
+
+.then(data => {
+
+todosEventos = data;
+
+localStorage.setItem("agendaEventos", JSON.stringify(data));
+
+renderizarEventos(data);
+
+document.getElementById("calendar").style.opacity = "1";
+
+})
+
+.catch(error => {
+
+document.getElementById("calendar").style.opacity = "1";
+console.log(error);
+
+});
+
+}
+
+/* RENDER */
+
+function renderizarEventos(lista){
+
+calendar.removeAllEvents();
+
+lista.forEach(function(ev){
+calendar.addEvent(ev);
+});
+
+}
+
+/* BUSCA */
+
+const campoBusca = document.getElementById("busca");
+const botaoLimpar = document.getElementById("limparBusca");
+
+campoBusca.addEventListener("input", executarBusca);
+botaoLimpar.addEventListener("click", limparBusca);
+
+function executarBusca(){
+
+let texto = campoBusca.value.toLowerCase().trim();
+
+botaoLimpar.style.display = texto ? "block" : "none";
+
+let filtrados = todosEventos.filter(function(ev){
+
+let titulo = (ev.title || "").toLowerCase();
+let data = (ev.start || "").toLowerCase();
+
+return titulo.includes(texto) || data.includes(texto);
+
+});
+
+renderizarEventos(filtrados);
+
+}
+
+function limparBusca(){
+
+campoBusca.value = "";
+botaoLimpar.style.display = "none";
+
+renderizarEventos(todosEventos);
+
+campoBusca.focus();
+
+}
+
+/* MODAL */
+
+function fecharModal(){
+document.getElementById("modal").style.display = "none";
+}
+
+window.onclick = function(e){
+if(e.target.id=="modal"){
+fecharModal();
+}
+}
+
+</script>
+
+</body>
+</html>
